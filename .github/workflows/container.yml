@@ -45,5 +45,9 @@ jobs:
         context: .
         file: ./Containerfile
         push: true
+        # plain linux/amd64 manifest without attestation entries
+        # (platform unknown/unknown), which break registry mirrors
+        provenance: false
+        sbom: false
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
