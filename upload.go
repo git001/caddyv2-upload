@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	Version = "1.2.0"
+	Version = "1.3.0"
 
 	// in-memory part of a multipart form, the rest goes to temporary
 	// files; same as the default of net/http
