@@ -16,7 +16,9 @@
 localhost:{$APPPORT} {
 
 	file_server browse
-	templates
+
+	@templates path /templates/*
+	templates @templates
 
 	log {
 		output file access.log

@@ -58,13 +58,32 @@
             {
               "match":[
                 {
-                  "method": ["GET"]
+                  "method": ["GET"],
+                  "path": ["/upload/*"]
                 }
               ],
               "handle": [
                 {
-                  "handler": "templates"
+                  "handler": "headers",
+                  "response": {
+                    "set": {
+                      "Content-Disposition": ["attachment"],
+                      "X-Content-Type-Options": ["nosniff"]
+                    }
+                  }
                 },
+                {
+                  "handler": "file_server"
+                }
+              ]
+            },
+            {
+              "match":[
+                {
+                  "method": ["GET"]
+                }
+              ],
+              "handle": [
                 {
                   "handler": "file_server",
                   "browse":

@@ -11,7 +11,18 @@ https://localhost:8443 {
 	root .
 
 	file_server browse
-	templates
+
+	# Only the shipped templates and the upload response are templates.
+	# Uploaded files must never go through the templates handler,
+	# otherwise they are executed as templates.
+	@templates path /templates/*
+	templates @templates
+	@templatesPost method POST
+	templates @templatesPost
+
+	@uploads path /tmp-upl/*
+	header @uploads Content-Disposition attachment
+	header @uploads X-Content-Type-Options nosniff
 
 	basicauth {
 		# asdf1234

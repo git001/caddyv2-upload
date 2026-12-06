@@ -73,9 +73,21 @@
 		}
 	}
 
+	# Uploaded files are served as downloads and never through the
+	# templates handler, otherwise an uploaded file is executed as a
+	# template (it could read the environment of the Caddy process).
+	@uploads {
+		method GET
+		path /upload/*
+	}
+	handle @uploads {
+		header Content-Disposition attachment
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
 	@get method GET
 	handle @get {
-		templates
 		file_server browse
 	}
 

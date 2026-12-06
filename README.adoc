@@ -7,6 +7,14 @@ This repo holds a simple caddyserver v2 upload handler
 WARNING: You have to secure the upload URL as the nature of
   this handler/plugin is to save uploaded artifacts on the disc.
 
+WARNING: Never serve the upload directory through the Caddy `templates`
+  handler. An uploaded file would be executed as a template when it is
+  fetched and could read the environment of the Caddy process (e.g. secrets
+  injected by the container platform) and files under the web root.
+  The shipped configs apply `templates` only to `/templates/*` and to the
+  upload response, and serve uploaded files as downloads
+  (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`).
+
 In this handler are the following modules in use.
 
 * templates
@@ -114,6 +122,7 @@ The default size is **1G**.
   Parent types are matched too, see the https://github.com/gabriel-vasile/mimetype/blob/master/supported_mimes.md[supported MIME types and their hierarchy].
   For example `application/zip` also allows docx, xlsx and jar files, and `text/plain` also allows HTML, CSV and JSON files. +
   *Warning:* allowing `text/plain` also allows HTML. If the upload directory is served by a web server this can lead to XSS.
+  If it is served through the Caddy `templates` handler, uploaded text files are executed as templates, see the warning at the top.
 
 |**on_abort**
 |What to do when an event handler aborts the `upload_finished` event, see <<Events>>.
@@ -196,7 +205,17 @@ Here a example Caddyfile which expects that the environment variable
 	root .
 
 	file_server browse
-	templates
+
+	# Only the shipped templates and the upload response are templates.
+	# Uploaded files must never go through the templates handler.
+	@templates path /templates/*
+	templates @templates
+	@templatesPost method POST
+	templates @templatesPost
+
+	@uploads path /tmp-upl/*
+	header @uploads Content-Disposition attachment
+	header @uploads X-Content-Type-Options nosniff
 
 	@mypost method POST
 	upload @mypost {
