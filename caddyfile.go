@@ -119,6 +119,12 @@ func (u *Upload) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				if len(u.AllowedMimeTypes) == 0 {
 					return d.ArgErr()
 				}
+			case "overwrite":
+				overwriteBool, err := parseOptionalBool(d, "overwrite")
+				if err != nil {
+					return err
+				}
+				u.Overwrite = &overwriteBool
 			case "on_abort":
 				if !d.Args(&u.OnAbort) {
 					return d.ArgErr()
@@ -170,6 +176,7 @@ func parseOptionalBool(d *caddyfile.Dispenser, name string) (bool, error) {
 //		notify_method		<method>
 //		notify_url			<URL>
 //		on_abort			ignore | abort
+//		overwrite			[true | false]
 //		pass_thru			[true | false]
 //		response_template	[<path to a response template>]
 //		root_dir			<root directory>

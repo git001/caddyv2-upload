@@ -68,11 +68,12 @@ directory be evaluated at runtime from this variable `http.vars.root`.
 JSON: `"{env.MAXBUFFSIZE}"` +
 Caddyfile: `{$MAXBUFFSIZE}` +
 
-The default size is **1G**.
+The default size is **32MiB** (until v1.2.0: 1G). Larger uploads are written to temporary files.
+This buffer is used per request, so concurrent uploads multiply it.
 
 |**max_form_buffer_int**
 |The maximum buffer size for https://pkg.go.dev/net/http#Request.ParseMultipartForm[ParseMultipartForm]. +
-The default size is **1G**.
+The default size is **32MiB** (until v1.2.0: 1G).
 
 |**max_filesize**
 |is the maximum size in bytes allowed for the upload.
@@ -128,6 +129,12 @@ The default size is **1G**.
 |What to do when an event handler aborts the `upload_finished` event, see <<Events>>.
   `ignore` (default) keeps the file and responds as usual.
   `abort` deletes the file (with `create_uuid_dir` the whole UUID directory) and responds with HTTP status 422.
+
+|**overwrite**
+|Whether an upload may replace an existing file with the same name. The value is optional and defaults to `true`.
+  With `false` such an upload is rejected with HTTP status 409. +
+  With `create_uuid_dir` each upload gets its own directory, so files never collide.
+  Together with `fixed_file_name` and `overwrite false` only the first upload succeeds.
 
 |===
 

@@ -25,6 +25,10 @@ import (
 
 const (
 	Version = "1.2.0"
+
+	// in-memory part of a multipart form, the rest goes to temporary
+	// files; same as the default of net/http
+	defaultMaxFormBuffer = "32MiB"
 )
 
 func init() {
@@ -57,6 +61,10 @@ type Upload struct {
 	// "ignore" (default) or "abort" (delete the file and respond with 422)
 	OnAbort string `json:"on_abort,omitempty"`
 
+	// Whether an upload may replace an existing file with the same name.
+	// Default true; false rejects the upload with 409 Conflict.
+	Overwrite *bool `json:"overwrite,omitempty"`
+
 	MyTlsSetting struct {
 		InsecureSkipVerify bool   `json:"insecure,omitempty"`
 		CAPath             string `json:"capath,omitempty"`
@@ -87,6 +95,11 @@ func (u *Upload) Provision(ctx caddy.Context) error {
 		return fmt.Errorf("getting events app: %v", err)
 	}
 	u.events = eventsAppIface.(*caddyevents.App)
+
+	if u.Overwrite == nil {
+		overwrite := true
+		u.Overwrite = &overwrite
+	}
 
 	switch u.OnAbort {
 	case "":
@@ -162,7 +175,7 @@ func (u *Upload) Provision(ctx caddy.Context) error {
 
 	if u.MaxFormBuffer == 0 && u.MaxFormBufferH != "" {
 
-		MaxFormBufferH := repl.ReplaceAll(u.MaxFormBufferH, "1GB")
+		MaxFormBufferH := repl.ReplaceAll(u.MaxFormBufferH, defaultMaxFormBuffer)
 		u.MaxFormBufferH = MaxFormBufferH
 
 		size, err := humanize.ParseBytes(u.MaxFormBufferH)
@@ -176,7 +189,7 @@ func (u *Upload) Provision(ctx caddy.Context) error {
 		u.MaxFormBuffer = int64(size)
 	} else {
 		if u.MaxFormBuffer == 0 {
-			size, err := humanize.ParseBytes("1GB")
+			size, err := humanize.ParseBytes(defaultMaxFormBuffer)
 			if err != nil {
 				u.logger.Error("Provision int",
 					zap.String("msg", "MaxFormBufferH: Error parsing max_form_buffer_int"),
@@ -220,6 +233,7 @@ func (u *Upload) Provision(ctx caddy.Context) error {
 		zap.Strings("allowed_extensions", u.AllowedExtensions),
 		zap.Strings("allowed_mime_types", u.AllowedMimeTypes),
 		zap.String("on_abort", u.OnAbort),
+		zap.Bool("overwrite", *u.Overwrite),
 	)
 
 	return nil
@@ -381,8 +395,20 @@ func (u Upload) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp
 
 	filePath := caddyhttp.SanitizedPathJoin(concatDir, filename)
 
-	tempFile, tmpf_err := os.OpenFile(filePath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
+	openFlags := os.O_RDWR | os.O_CREATE | os.O_TRUNC
+	if !*u.Overwrite {
+		openFlags = os.O_RDWR | os.O_CREATE | os.O_EXCL
+	}
+	tempFile, tmpf_err := os.OpenFile(filePath, openFlags, 0644)
 
+	if errors.Is(tmpf_err, os.ErrExist) {
+		u.logger.Error("File exists",
+			zap.String("requuid", requuid),
+			zap.String("message", "File exists and overwrite is false"),
+			zap.String("filepath", filePath),
+			zap.Object("request", caddyhttp.LoggableHTTPRequest{Request: r}))
+		return caddyhttp.Error(http.StatusConflict, tmpf_err)
+	}
 	if tmpf_err != nil {
 		u.logger.Error("TempFile Error",
 			zap.String("requuid", requuid),
